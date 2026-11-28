@@ -51,14 +51,14 @@ const validateFolderId = (name: string, place: "body" | "param" = "body") =>
           min: 1,
           max: 2 * 31 - 1,
         })
-        .withMessage("Folder id must be a valid numeric id")
+        .withMessage("Folder id must be a valid numeric id, got " + name)
         .toInt();
 
 const validateFileName = (name: string) =>
   body(name)
     .trim()
     .notEmpty()
-    .withMessage("File name cannot be empty")
+    .withMessage("File name cannot be empty, got" + name)
     .matches(/^[a-zA-Z_]+[a-zA-Z0-9 _\-]*$/v)
     .withMessage("File name is invalid");
 

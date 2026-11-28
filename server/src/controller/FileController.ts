@@ -1,12 +1,40 @@
 import { NextFunction, Request, Response } from "express";
+import multer from "multer";
 import { prisma } from "../config/db/prisma";
 import validators from "../middlewares/validators";
 import { matchedData, validationResult } from "express-validator";
 import BadRequest400 from "../errors/BadRequest400";
 
+const dest = import.meta.dirname.split("/").slice(0, -2).join("/") + "/files";
+
+/* 
+TO - DO
+
+modify endpoints for editing and deleting files
+*/
+
+const storage = multer.diskStorage({
+  destination: function (_, __, cb) {
+    cb(null, dest);
+  },
+  filename: function (req, file, cb) {
+    cb(
+      null,
+      req.user!.id! +
+        "-" +
+        req.body.folderId +
+        "-" +
+        (req.body.name
+          ? req.body.name + file.originalname.split(".").at(-1)
+          : file.originalname),
+    );
+  },
+});
+
+const multerUpload = multer({ storage });
+
 const upload = [
-  validators.validateFileName("name"),
-  validators.validateFIleURL("url"),
+  multerUpload.single("uploaded-file"),
   validators.validateFolderId("folderId"),
 
   async (req: Request, res: Response, next: NextFunction) => {
@@ -31,14 +59,16 @@ const upload = [
 
       if (folder.userId !== req.user!.id) return res.sendStatus(403);
 
-      // TO-DO: fix this
-
       await prisma.file.create({
         data: {
-          name,
-          url,
+          name:
+            name ?? req.file!.originalname.split(".").slice(0, -1).join("."),
+          url: url ?? "foobar.com",
           folderId,
           userId: req.user!.id,
+          fileType: req.file!.filename.split(".").at(-1)!,
+          size: req.file!.size,
+          uploadTime: new Date(),
         },
       });
 

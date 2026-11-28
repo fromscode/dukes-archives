@@ -47,7 +47,7 @@ model File {
   url        String
   fileType   String
   uploadTime DateTime @updatedAt
-  Size       Int
+  size       Int
 
   folderId Int    @map("folder_id")
   folder   Folder @relation(fields: [folderId], references: [id], onDelete: Cascade)
