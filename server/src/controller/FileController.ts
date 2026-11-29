@@ -35,7 +35,8 @@ const multerUpload = multer({
       "zip",
       "7z",
     ]);
-    if (acceptableEXTs.has(file.originalname.split(".").at(-1)!)) {
+    const ext = file.originalname.split(".").at(-1);
+    if (!ext || acceptableEXTs.has(ext)) {
       return cb(null, true);
     }
 
@@ -43,9 +44,18 @@ const multerUpload = multer({
   },
 }).single("uploaded-file");
 
+/* 
+File is stored as: userId - folderId - fileName . ext
+
+in DB filename is filename . ext
+
+in DB filetype is ext
+*/
+
 const upload = [
   multerUpload,
   validators.validateFolderId("folderId"),
+  validators.validateFileName("name"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = validationResult(req);
@@ -73,16 +83,24 @@ const upload = [
           .status(500)
           .json({ errors: "Some unexpected error occured" });
 
-      const fileName =
-        req.user!.id + "-" + folderId + "-" + req.file?.originalname;
-      const ext = req.file!.originalname.split(".").at(-1)!;
+      const ext =
+        name && name.includes(".")
+          ? name.split(".").at(-1)
+          : req.file!.originalname.split(".").at(-1)!;
+
+      const sanitizedName = name
+        ? name.includes(".")
+          ? name
+          : name + "." + ext
+        : req.file?.originalname;
+      const fileName = req.user!.id + "-" + folderId + "-" + sanitizedName;
       const filePath = dest + fileName;
 
       await fs.writeFile(filePath, req.file!.buffer);
 
       await prisma.file.create({
         data: {
-          name: name ?? fileName,
+          name: sanitizedName,
           url: url ?? "foobar.com",
           folderId,
           userId: req.user!.id,
@@ -121,6 +139,11 @@ const deleteFile = [
 
       if (file.userId != req.user!.id) return res.sendStatus(403);
 
+      const fileName = file.userId + "-" + file.folderId + "-" + file.name;
+      const filePath = dest + fileName;
+
+      await fs.rm(filePath, { force: true });
+
       await prisma.file.delete({
         where: { id },
       });
@@ -155,10 +178,25 @@ const renameFile = [
 
       if (file.userId != req.user!.id) return res.sendStatus(403);
 
-      if (file.name === name) return res.sendStatus(201);
+      if (file.name === name) return res.sendStatus(200);
+
+      const ext =
+        name && name.includes(".") ? name.split(".").at(-1) : file.fileType;
+
+      const sanitizedName = name
+        ? name.includes(".")
+          ? name
+          : name + "." + ext
+        : req.file?.originalname;
+      const oldName = req.user!.id + "-" + file.folderId + "-" + file.name;
+      const newName = req.user!.id + "-" + file.folderId + "-" + sanitizedName;
+      const oldPath = dest + oldName;
+      const newPath = dest + newName;
+
+      await fs.rename(oldPath, newPath);
 
       await prisma.file.update({
-        data: { name },
+        data: { name: sanitizedName, fileType: ext },
         where: { id },
       });
 
