@@ -49,7 +49,7 @@ in DB filetype is ext
 const upload = [
   multerUpload,
   validators.validateFolderId("folderId"),
-  validators.validateFileName("name"),
+  validators.validateFileNameOptional("name"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = validationResult(req);

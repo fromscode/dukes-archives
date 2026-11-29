@@ -86,6 +86,35 @@ const validateFileName = (name: string) =>
     })
     .withMessage("Unsupported Extension");
 
+const validateFileNameOptional = (name: string) =>
+  body(name)
+    .trim()
+    .matches(/^([a-zA-Z_]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*)*$/v)
+    .withMessage("File name is invalid")
+    .custom((input) => {
+      const name = input as string;
+      if (name && name.includes(".")) {
+        const ext = name.split(".").at(-1)!;
+        const acceptableEXTs = new Set([
+          "txt",
+          "pdf",
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "doc",
+          "docx",
+          "xls",
+          "xlsx",
+          "zip",
+          "7z",
+        ]);
+        return acceptableEXTs.has(ext);
+      }
+      return true;
+    })
+    .withMessage("Unsupported Extension");
+
 const validateFIleURL = (name: string) =>
   body(name)
     .trim()
@@ -125,4 +154,5 @@ export default {
   validateFileName,
   validateFIleURL,
   validateFileId,
+  validateFileNameOptional,
 };
