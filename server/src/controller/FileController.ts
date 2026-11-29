@@ -249,8 +249,41 @@ const renameFile = [
   },
 ];
 
+const download = [
+  validators.validateFileId("id", "param"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = validationResult(req);
+      if (!result.isEmpty()) {
+        return next(new BadRequest400(result.array()));
+      }
+
+      const { id } = matchedData(req);
+
+      const file = await prisma.file.findUnique({
+        where: { id },
+      });
+
+      if (!file)
+        return res.status(400).json({
+          error: "File not found",
+        });
+
+      if (file.userId != req.user!.id) return res.sendStatus(403);
+
+      const fileName = file.userId + "-" + file.folderId + "-" + file.name;
+      const filePath = dest + fileName;
+
+      res.download(filePath, file.name);
+    } catch (err) {
+      return next(err);
+    }
+  },
+];
+
 export default {
   upload,
   deleteFile,
   renameFile,
+  download,
 };
