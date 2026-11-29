@@ -41,7 +41,7 @@ const validateFolderId = (name: string, place: "body" | "param" = "body") =>
         .trim()
         .isInt({
           min: 1,
-          max: 2 * 31 - 1,
+          max: 2 ** 31 - 1,
         })
         .withMessage("Folder id must be a valid numeric id")
         .toInt()
@@ -49,7 +49,7 @@ const validateFolderId = (name: string, place: "body" | "param" = "body") =>
         .trim()
         .isInt({
           min: 1,
-          max: 2 * 31 - 1,
+          max: 2 ** 31 - 1,
         })
         .withMessage("Folder id must be a valid numeric id")
         .toInt();

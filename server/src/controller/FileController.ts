@@ -8,12 +8,6 @@ import fs from "node:fs/promises";
 
 const dest = import.meta.dirname.split("/").slice(0, -2).join("/") + "/files/";
 
-/* 
-TO - DO
-
-modify endpoints for editing and deleting files
-*/
-
 const fivemb = 5 * 1024 * 1024;
 
 const multerUpload = multer({
@@ -60,6 +54,7 @@ const upload = [
     try {
       const result = validationResult(req);
       if (!result.isEmpty()) {
+        console.log(req.body);
         return next(new BadRequest400(result.array()));
       }
 
@@ -83,24 +78,52 @@ const upload = [
           .status(500)
           .json({ errors: "Some unexpected error occured" });
 
-      const ext =
-        name && name.includes(".")
-          ? name.split(".").at(-1)
-          : req.file!.originalname.split(".").at(-1)!;
+      const namearr = name ? name.split(".") : [];
+      const fnarr = req.file.originalname.split(".");
 
-      const sanitizedName = name
-        ? name.includes(".")
-          ? name
-          : name + "." + ext
-        : req.file?.originalname;
-      const fileName = req.user!.id + "-" + folderId + "-" + sanitizedName;
-      const filePath = dest + fileName;
+      let ext: string;
+
+      if (namearr.length > 1) ext = namearr.at(-1);
+      else ext = fnarr.at(-1)!;
+
+      let sanitizedName: string;
+      if (namearr.length) {
+        if (namearr.length > 1) {
+          // name has extension
+          sanitizedName = namearr.slice(0, -1).join(".");
+        } else sanitizedName = name; // name has no extension
+      } else {
+        // no name provided
+        sanitizedName = fnarr.slice(0, -1).join(".");
+      }
+
+      let sanitizedNameWithExt = sanitizedName + "." + ext;
+
+      let fileName = req.user!.id + "-" + folderId + "-" + sanitizedNameWithExt;
+      let filePath = dest + fileName;
+
+      let fileNameExists = false;
+
+      // this try catch block is to prevent duplicate names
+
+      try {
+        let idx = 2;
+        while (true) {
+          await fs.access(filePath);
+          fileNameExists = true;
+          sanitizedNameWithExt = sanitizedName + "-" + idx++ + "." + ext;
+          fileName = req.user!.id + "-" + folderId + "-" + sanitizedNameWithExt;
+          filePath = dest + fileName;
+        }
+      } catch (err: any) {
+        if (err.code !== "ENOENT") return next(err);
+      }
 
       await fs.writeFile(filePath, req.file!.buffer);
 
       await prisma.file.create({
         data: {
-          name: sanitizedName,
+          name: sanitizedNameWithExt,
           url: url ?? "foobar.com",
           folderId,
           userId: req.user!.id,
@@ -178,25 +201,44 @@ const renameFile = [
 
       if (file.userId != req.user!.id) return res.sendStatus(403);
 
-      if (file.name === name) return res.sendStatus(200);
+      const namearr = name.split(".");
+      let ext: string;
 
-      const ext =
-        name && name.includes(".") ? name.split(".").at(-1) : file.fileType;
+      if (namearr.length > 1) ext = namearr.at(-1);
+      else ext = file.fileType;
 
-      const sanitizedName = name
-        ? name.includes(".")
-          ? name
-          : name + "." + ext
-        : req.file?.originalname;
+      let sanitizedName: string;
+
+      if (namearr.length > 1) {
+        // name has extension
+        sanitizedName = namearr.slice(0, -1).join(".");
+      } else sanitizedName = name; // name has no extension
+
+      let sanitizedNameWithExt = sanitizedName + "." + ext;
+
+      if (file.name === sanitizedNameWithExt) return res.sendStatus(200);
+
       const oldName = req.user!.id + "-" + file.folderId + "-" + file.name;
-      const newName = req.user!.id + "-" + file.folderId + "-" + sanitizedName;
       const oldPath = dest + oldName;
-      const newPath = dest + newName;
+
+      let newName =
+        req.user!.id + "-" + file.folderId + "-" + sanitizedNameWithExt;
+      let newPath = dest + newName;
+
+      // this try catch block is to prevent duplicate names
+
+      try {
+        await fs.access(newPath);
+
+        return res.sendStatus(409);
+      } catch (err: any) {
+        if (err.code !== "ENOENT") return next(err);
+      }
 
       await fs.rename(oldPath, newPath);
 
       await prisma.file.update({
-        data: { name: sanitizedName, fileType: ext },
+        data: { name: sanitizedNameWithExt, fileType: ext },
         where: { id },
       });
 
