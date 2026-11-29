@@ -1,11 +1,12 @@
-import { NextFunction, Request, Response } from "express";
-import multer from "multer";
+import { NextFunction, Request, response, Response } from "express";
+import multer, { MulterError } from "multer";
 import { prisma } from "../config/db/prisma";
 import validators from "../middlewares/validators";
 import { matchedData, validationResult } from "express-validator";
 import BadRequest400 from "../errors/BadRequest400";
+import fs from "node:fs/promises";
 
-const dest = import.meta.dirname.split("/").slice(0, -2).join("/") + "/files";
+const dest = import.meta.dirname.split("/").slice(0, -2).join("/") + "/files/";
 
 /* 
 TO - DO
@@ -13,30 +14,38 @@ TO - DO
 modify endpoints for editing and deleting files
 */
 
-const storage = multer.diskStorage({
-  destination: function (_, __, cb) {
-    cb(null, dest);
-  },
-  filename: function (req, file, cb) {
-    cb(
-      null,
-      req.user!.id! +
-        "-" +
-        req.body.folderId +
-        "-" +
-        (req.body.name
-          ? req.body.name + file.originalname.split(".").at(-1)
-          : file.originalname),
-    );
-  },
-});
+const fivemb = 5 * 1024 * 1024;
 
-const multerUpload = multer({ storage });
+const multerUpload = multer({
+  limits: {
+    fileSize: fivemb,
+  },
+  fileFilter: (req, file, cb) => {
+    const acceptableEXTs = new Set([
+      "txt",
+      "pdf",
+      "jpg",
+      "jpeg",
+      "png",
+      "gif",
+      "doc",
+      "docx",
+      "xls",
+      "xlsx",
+      "zip",
+      "7z",
+    ]);
+    if (acceptableEXTs.has(file.originalname.split(".").at(-1)!)) {
+      return cb(null, true);
+    }
+
+    return cb(new MulterError("LIMIT_UNEXPECTED_FILE"));
+  },
+}).single("uploaded-file");
 
 const upload = [
-  multerUpload.single("uploaded-file"),
+  multerUpload,
   validators.validateFolderId("folderId"),
-
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = validationResult(req);
@@ -59,20 +68,31 @@ const upload = [
 
       if (folder.userId !== req.user!.id) return res.sendStatus(403);
 
+      if (!req.file)
+        return res
+          .status(500)
+          .json({ errors: "Some unexpected error occured" });
+
+      const fileName =
+        req.user!.id + "-" + folderId + "-" + req.file?.originalname;
+      const ext = req.file!.originalname.split(".").at(-1)!;
+      const filePath = dest + fileName;
+
+      await fs.writeFile(filePath, req.file!.buffer);
+
       await prisma.file.create({
         data: {
-          name:
-            name ?? req.file!.originalname.split(".").slice(0, -1).join("."),
+          name: name ?? fileName,
           url: url ?? "foobar.com",
           folderId,
           userId: req.user!.id,
-          fileType: req.file!.filename.split(".").at(-1)!,
+          fileType: ext,
           size: req.file!.size,
           uploadTime: new Date(),
         },
       });
 
-      res.sendStatus(201);
+      return res.sendStatus(201);
     } catch (err) {
       return next(err);
     }

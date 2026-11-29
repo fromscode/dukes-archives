@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import type { HTTPError } from "../types.js";
+import multer from "multer";
 
 export default function (
   err: HTTPError,
@@ -8,9 +9,20 @@ export default function (
   next: NextFunction,
 ) {
   console.error(err);
+  if (err instanceof multer.MulterError) {
+    if (err.code == "LIMIT_FILE_SIZE") {
+      return res.sendStatus(413);
+    } else if (err.code == "LIMIT_UNEXPECTED_FILE") {
+      return res.status(400).json({
+        errors: "Unsupported File Type",
+      });
+    } else {
+      return res.sendStatus(500);
+    }
+  }
   if (err.status && err.status == 400) {
-    res.status(400).json({
+    return res.status(400).json({
       errors: err.errors!,
     });
-  } else res.sendStatus(err.status || 500);
+  } else return res.sendStatus(err.status || 500);
 }
