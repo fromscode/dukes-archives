@@ -27,8 +27,42 @@
 - POST /create -> create folder
 - PUT /update -> update folder name
 - DELETE /delete -> Delete folder (cascade delete all its contents as well)
+
+
 - POST /upload -> Upload file in current folder
-- DELETE /delete-file -> Delete file
+    input:
+        name: name of the file (string, optional)
+        url: url of the file
+        folderId: folder id where the file will be stored
+        uploaded-file: the actual file
+    returns:
+        1. 413 if file size exceeds specified size (for now 5 mb)
+        2. 400 if unsupported file type is uploaded or folderName or name is invalid
+        3. 500 if some server error occurs
+        4. 201 if file is succesfully uploaded
+        5. 403 if unauthorized
+
+- DELETE /file/:id -> 
+    param:
+        id: file Id to delete
+    returns:
+        1. 400: for invalid id
+        2. 500: if some server error
+        3. 403 if unauthorized
+        4. 204 if file is deleted
+
+
+- PUT /file/:id -> rename file
+    input:
+        name: new name of the file
+    param:
+        id: file Id to rename
+    returns:
+        400: invalid request
+        403: unauthorized user
+        500: server error
+        200: file renamed
+
 - GET /folder/folderId -> Get the contents of a particular folder [need to see how to send a folder and its parents in a single response]
 
 
