@@ -29,7 +29,7 @@
 - DELETE /delete -> Delete folder (cascade delete all its contents as well)
 
 
-- PUT /upload -> Upload file in current folder
+- POST /upload -> Upload file in current folder
     input:
         name: name of the file (string, optional)
         url: url of the file
@@ -62,6 +62,7 @@
         403: unauthorized user
         500: server error
         200: file renamed
+        409: if a file with that name already exists
 
 - GET /folder/folderId -> Get the contents of a particular folder [need to see how to send a folder and its parents in a single response]
 

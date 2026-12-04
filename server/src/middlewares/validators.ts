@@ -30,7 +30,7 @@ const validateFolderName = (param: string) =>
     .trim()
     .notEmpty()
     .withMessage("Folder name cannot be empty")
-    .matches(/^[a-zA-Z_]+[a-zA-Z0-9 _\-]*$/v)
+    .matches(/^[a-zA-Z_0-9]+[a-zA-Z0-9 _\-]*$/v)
     .withMessage(
       "Folder name must begin with an alphabet or underscore and must not contain special characters",
     );
@@ -59,7 +59,7 @@ const validateFileName = (name: string) =>
     .trim()
     .notEmpty()
     .withMessage("File name cannot be empty")
-    .matches(/^[a-zA-Z_0-9]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*$/v)
+    .matches(/^[a-zA-Z0-9_]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*$/v)
     .withMessage("File name is invalid")
     .custom((input) => {
       const name = input as string;
@@ -89,7 +89,7 @@ const validateFileName = (name: string) =>
 const validateFileNameOptional = (name: string) =>
   body(name)
     .trim()
-    .matches(/^([a-zA-Z_]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*)*$/v)
+    .matches(/^([a-zA-Z0-9_]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*)*$/v)
     .withMessage("File name is invalid")
     .custom((input) => {
       const name = input as string;

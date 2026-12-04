@@ -226,6 +226,13 @@ const renameFile = [
       let newPath = dest + newName;
 
       // this try catch block is to prevent duplicate names
+      try {
+        await fs.access(newPath);
+
+        return res.sendStatus(409);
+      } catch (err: any) {
+        if (err.code !== "ENOENT") return next(err);
+      }
 
       await fs.rename(oldPath, newPath);
 

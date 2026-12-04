@@ -119,6 +119,8 @@ function CurrentFolderContents({
   const [addFileError, setAddFileError] = useState("");
   const [file, setFile] = useState<globalThis.File | null>(null);
 
+  const [editError, setEditError] = useState("");
+
   async function handleEdit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (itemToBeEdited?.name == editItemName) {
@@ -147,10 +149,22 @@ function CurrentFolderContents({
 
       switch (response.status) {
         case 400:
+          setEditError("Invalid request");
+          console.error(await response.json());
+          break;
         case 403: {
+          setEditError("Unauthorized");
           console.error(await response.json());
           break;
         }
+        case 500:
+          setEditError("Internal Server Error");
+          break;
+        case 409:
+          setEditError(
+            `A ${Object.hasOwn(itemToBeEdited!, "url") ? "file" : "folder"} with that name already exists`,
+          );
+          break;
         case 200: {
           getData();
           setEditModalDisplayed(false);
@@ -167,14 +181,11 @@ function CurrentFolderContents({
     e.preventDefault();
     if (!file) return;
 
-    //To-Do: fix this
     const formData = new FormData();
     formData.append("uploaded-file", file);
     formData.append("name", choosenFileName);
     formData.append("url", "foobar.com"); // TO-DO: fix this
     formData.append("folderId", currentFolder!.id + "");
-
-    // TO-DO: actually send this to the backend
 
     try {
       const response = await fetch(backend + "upload", {
@@ -189,9 +200,12 @@ function CurrentFolderContents({
           setAddFileError("File side exceeds 5 mb");
           console.error(response.body);
           break;
-        case 400:
-          setAddFileError(response.body + "");
+        case 400: {
+          const err = await response.json();
+          setAddFileError(err.errors[0]);
+          console.error(err);
           break;
+        }
         case 500:
           setAddFileError("Internal Server Error");
           break;
@@ -510,8 +524,8 @@ function CurrentFolderContents({
           >
             X
           </button>
+          {addFileError && <div className="text-red-500">{addFileError}</div>}
           <div className="bg-zinc-900 border border-zinc-400 p-3 max-w-lg">
-            {addFileError && <div>{addFileError}</div>}
             <h3 className="text-xl mb-10 text-center">Upload File</h3>
             <form className="text-base" onSubmit={(e) => handleAddFile(e)}>
               <div className="flex mb-5 gap-2">
@@ -600,6 +614,7 @@ function CurrentFolderContents({
           >
             X
           </button>
+          {editError && <div className="text-red-500">{editError}</div>}
           <div className="bg-zinc-900 border border-zinc-400 p-3">
             <h3 className="text-xl mb-10 text-center">
               Edit {Object.hasOwn(itemToBeEdited!, "url") ? "File" : "Folder"}
