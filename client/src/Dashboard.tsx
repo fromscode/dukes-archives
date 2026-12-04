@@ -96,7 +96,6 @@ function CurrentFolderContents({
   const [addFileModalDisplayed, setAddFileModalDisplayed] = useState(false);
   const [addFolderModalDisplayed, setAddFolderModalDisplayed] = useState(false);
 
-  const [fileName, setFileName] = useState("");
   const [choosenFileName, setChoosenFileName] = useState("No file choosen");
   const [folderName, setFolderName] = useState("");
 
@@ -116,6 +115,9 @@ function CurrentFolderContents({
   const [editModalDisplayed, setEditModalDisplayed] = useState(false);
   const [itemToBeEdited, setItemToBeEdited] = useState<File | Folder>();
   const [editItemName, setEditItemName] = useState("");
+
+  const [addFileError, setAddFileError] = useState("");
+  const [file, setFile] = useState<globalThis.File | null>(null);
 
   async function handleEdit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -163,54 +165,50 @@ function CurrentFolderContents({
 
   async function handleAddFile(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    console.log("here");
-    const file = fileInputRef.current!.files?.item(0);
     if (!file) return;
-    console.log(fileInputRef.current!.files);
 
     //To-Do: fix this
-
-    const body = JSON.stringify({
-      file,
-      name: fileName,
-      folderId: currentFolder!.id,
-    });
-    console.log(body);
-    setAddFileModalDisplayed(false);
+    const formData = new FormData();
+    formData.append("uploaded-file", file);
+    formData.append("name", choosenFileName);
+    formData.append("url", "foobar.com"); // TO-DO: fix this
+    formData.append("folderId", currentFolder!.id + "");
 
     // TO-DO: actually send this to the backend
 
-    // try {
-    //   const response = await fetch(backend + "upload", {
-    //     mode: "cors",
-    //     credentials: "include",
-    //     body: JSON.stringify({
-    //       name: fileName,
-    //       url: url,
-    //       folderId: currentFolder!.id,
-    //     }),
-    //     method: "POST",
-    //     headers: {
-    //       "Content-type": "application/json",
-    //     },
-    //   });
+    try {
+      const response = await fetch(backend + "upload", {
+        mode: "cors",
+        credentials: "include",
+        body: formData,
+        method: "POST",
+      });
 
-    //   switch (response.status) {
-    //     case 400:
-    //     case 403: {
-    //       console.error(await response.json());
-    //       break;
-    //     }
-    //     case 201: {
-    //       getData();
-    //       setAddFileModalDisplayed(false);
-    //       setFileName("");
-    //       setUrl("");
-    //     }
-    //   }
-    // } catch (e) {
-    //   console.error(e);
-    // }
+      switch (response.status) {
+        case 413:
+          setAddFileError("File side exceeds 5 mb");
+          console.error(response.body);
+          break;
+        case 400:
+          setAddFileError(response.body + "");
+          break;
+        case 500:
+          setAddFileError("Internal Server Error");
+          break;
+        case 403:
+          setAddFileError("Unauthorized");
+          console.error(response.body);
+          break;
+        case 201: {
+          setFile(null);
+          setChoosenFileName("");
+          await getData();
+          setAddFileModalDisplayed(false);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
   }
 
   async function handleAddFolder(e: React.SubmitEvent<HTMLFormElement>) {
@@ -513,6 +511,7 @@ function CurrentFolderContents({
             X
           </button>
           <div className="bg-zinc-900 border border-zinc-400 p-3 max-w-lg">
+            {addFileError && <div>{addFileError}</div>}
             <h3 className="text-xl mb-10 text-center">Upload File</h3>
             <form className="text-base" onSubmit={(e) => handleAddFile(e)}>
               <div className="flex mb-5 gap-2">
@@ -527,28 +526,20 @@ function CurrentFolderContents({
                   type="file"
                   name="file"
                   id="file"
-                  ref={fileInputRef}
                   onChange={(e) => {
-                    setChoosenFileName(
-                      e.target.value.split("\\").at(-1) ??
-                        "File name unavailable",
-                    );
+                    setFile(e.target.files!.item(0));
+                    setChoosenFileName(e.target.files!.item(0)!.name);
                   }}
-                  required
                 />
-                <div className="overflow-hidden text-nowrap flex items-center">
-                  {choosenFileName}
-                </div>
-              </div>
-              <div className="flex flex-col mb-5 gap-0.5">
-                <label htmlFor="url">Name (optional)</label>
                 <input
-                  className="border border-zinc-400 min-w-sm px-2 py-1 text-zinc-400"
-                  type="url"
-                  name="url"
-                  id="url"
-                  value={fileName}
-                  onChange={(e) => setFileName(e.target.value)}
+                  type="text"
+                  name="name"
+                  className={
+                    "pl-1 overflow-hidden text-nowrap flex items-center flex-1 " +
+                    (choosenFileName === "No file choosen" ? "" : "border")
+                  }
+                  value={choosenFileName}
+                  onChange={(e) => setChoosenFileName(e.target.value)}
                 />
               </div>
               <div className="flex flex-col mb-5 items-center justify-center mt-10">
