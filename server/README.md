@@ -29,7 +29,7 @@
 - DELETE /delete -> Delete folder (cascade delete all its contents as well)
 
 
-- POST /upload -> Upload file in current folder
+- PUT /upload -> Upload file in current folder
     input:
         name: name of the file (string, optional)
         url: url of the file
