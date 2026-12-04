@@ -121,6 +121,8 @@ function CurrentFolderContents({
 
   const [editError, setEditError] = useState("");
 
+  // TO-DO from frontend prevent entering invalid names and data
+
   async function handleEdit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (itemToBeEdited?.name == editItemName) {
