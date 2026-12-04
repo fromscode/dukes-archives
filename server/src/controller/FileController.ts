@@ -1,18 +1,60 @@
-import { NextFunction, Request, Response } from "express";
+import { NextFunction, Request, response, Response } from "express";
+import multer, { MulterError } from "multer";
 import { prisma } from "../config/db/prisma";
 import validators from "../middlewares/validators";
 import { matchedData, validationResult } from "express-validator";
 import BadRequest400 from "../errors/BadRequest400";
+import fs from "node:fs/promises";
+
+const dest = import.meta.dirname.split("/").slice(0, -2).join("/") + "/files/";
+
+const fivemb = 5 * 1024 * 1024;
+
+const multerUpload = multer({
+  limits: {
+    fileSize: fivemb,
+  },
+  fileFilter: (req, file, cb) => {
+    const acceptableEXTs = new Set([
+      "txt",
+      "pdf",
+      "jpg",
+      "jpeg",
+      "png",
+      "gif",
+      "doc",
+      "docx",
+      "xls",
+      "xlsx",
+      "zip",
+      "7z",
+    ]);
+    const ext = file.originalname.split(".").at(-1);
+    if (!ext || acceptableEXTs.has(ext)) {
+      return cb(null, true);
+    }
+
+    return cb(new MulterError("LIMIT_UNEXPECTED_FILE"));
+  },
+}).single("uploaded-file");
+
+/* 
+File is stored as: userId - folderId - fileName . ext
+
+in DB filename is filename . ext
+
+in DB filetype is ext
+*/
 
 const upload = [
-  validators.validateFileName("name"),
-  validators.validateFIleURL("url"),
+  multerUpload,
   validators.validateFolderId("folderId"),
-
+  validators.validateFileNameOptional("name"),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = validationResult(req);
       if (!result.isEmpty()) {
+        console.log(req.body);
         return next(new BadRequest400(result.array()));
       }
 
@@ -31,16 +73,67 @@ const upload = [
 
       if (folder.userId !== req.user!.id) return res.sendStatus(403);
 
+      if (!req.file)
+        return res
+          .status(500)
+          .json({ errors: "Some unexpected error occured" });
+
+      const namearr = name ? name.split(".") : [];
+      const fnarr = req.file.originalname.split(".");
+
+      let ext: string;
+
+      if (namearr.length > 1) ext = namearr.at(-1);
+      else ext = fnarr.at(-1)!;
+
+      let sanitizedName: string;
+      if (namearr.length) {
+        if (namearr.length > 1) {
+          // name has extension
+          sanitizedName = namearr.slice(0, -1).join(".");
+        } else sanitizedName = name; // name has no extension
+      } else {
+        // no name provided
+        sanitizedName = fnarr.slice(0, -1).join(".");
+      }
+
+      let sanitizedNameWithExt = sanitizedName + "." + ext;
+
+      let fileName = req.user!.id + "-" + folderId + "-" + sanitizedNameWithExt;
+      let filePath = dest + fileName;
+
+      let fileNameExists = false;
+
+      // this try catch block is to prevent duplicate names
+
+      try {
+        let idx = 2;
+        while (true) {
+          await fs.access(filePath);
+          fileNameExists = true;
+          sanitizedNameWithExt = sanitizedName + "-" + idx++ + "." + ext;
+          fileName = req.user!.id + "-" + folderId + "-" + sanitizedNameWithExt;
+          filePath = dest + fileName;
+        }
+      } catch (err: any) {
+        if (err.code !== "ENOENT") return next(err);
+      }
+
+      await fs.writeFile(filePath, req.file!.buffer);
+
       await prisma.file.create({
         data: {
-          name,
-          url,
+          name: sanitizedNameWithExt,
+          url: url ?? "foobar.com",
           folderId,
           userId: req.user!.id,
+          fileType: ext,
+          size: req.file!.size,
+          uploadTime: new Date(),
         },
       });
 
-      res.sendStatus(201);
+      return res.sendStatus(201);
     } catch (err) {
       return next(err);
     }
@@ -68,6 +161,11 @@ const deleteFile = [
         });
 
       if (file.userId != req.user!.id) return res.sendStatus(403);
+
+      const fileName = file.userId + "-" + file.folderId + "-" + file.name;
+      const filePath = dest + fileName;
+
+      await fs.rm(filePath, { force: true });
 
       await prisma.file.delete({
         where: { id },
@@ -103,10 +201,43 @@ const renameFile = [
 
       if (file.userId != req.user!.id) return res.sendStatus(403);
 
-      if (file.name === name) return res.sendStatus(201);
+      const namearr = name.split(".");
+      let ext: string;
+
+      if (namearr.length > 1) ext = namearr.at(-1);
+      else ext = file.fileType;
+
+      let sanitizedName: string;
+
+      if (namearr.length > 1) {
+        // name has extension
+        sanitizedName = namearr.slice(0, -1).join(".");
+      } else sanitizedName = name; // name has no extension
+
+      let sanitizedNameWithExt = sanitizedName + "." + ext;
+
+      if (file.name === sanitizedNameWithExt) return res.sendStatus(200);
+
+      const oldName = req.user!.id + "-" + file.folderId + "-" + file.name;
+      const oldPath = dest + oldName;
+
+      let newName =
+        req.user!.id + "-" + file.folderId + "-" + sanitizedNameWithExt;
+      let newPath = dest + newName;
+
+      // this try catch block is to prevent duplicate names
+      try {
+        await fs.access(newPath);
+
+        return res.sendStatus(409);
+      } catch (err: any) {
+        if (err.code !== "ENOENT") return next(err);
+      }
+
+      await fs.rename(oldPath, newPath);
 
       await prisma.file.update({
-        data: { name },
+        data: { name: sanitizedNameWithExt, fileType: ext },
         where: { id },
       });
 
@@ -117,8 +248,41 @@ const renameFile = [
   },
 ];
 
+const download = [
+  validators.validateFileId("id", "param"),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = validationResult(req);
+      if (!result.isEmpty()) {
+        return next(new BadRequest400(result.array()));
+      }
+
+      const { id } = matchedData(req);
+
+      const file = await prisma.file.findUnique({
+        where: { id },
+      });
+
+      if (!file)
+        return res.status(400).json({
+          error: "File not found",
+        });
+
+      if (file.userId != req.user!.id) return res.sendStatus(403);
+
+      const fileName = file.userId + "-" + file.folderId + "-" + file.name;
+      const filePath = dest + fileName;
+
+      res.download(filePath, file.name);
+    } catch (err) {
+      return next(err);
+    }
+  },
+];
+
 export default {
   upload,
   deleteFile,
   renameFile,
+  download,
 };

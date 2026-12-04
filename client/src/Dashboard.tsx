@@ -1,15 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { CiFileOn, CiFolderOn } from "react-icons/ci";
-import { AiOutlineFileAdd } from "react-icons/ai";
 import { LuFolderPlus } from "react-icons/lu";
-import { MdDeleteOutline } from "react-icons/md";
+import { MdDeleteOutline, MdOutlineUploadFile } from "react-icons/md";
 import { AiOutlineLogout } from "react-icons/ai";
 import { IoMdArrowBack } from "react-icons/io";
 import { FaEdit } from "react-icons/fa";
 
 import Navbar from "./Navbar";
 import type { File, Folder } from "./types";
+
+/* 
+TO-DO
+  prevent duplicate folder name entries
+  prevent renaming folder to duplicate  names
+*/
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -97,15 +102,14 @@ function CurrentFolderContents({
   const [addFileModalDisplayed, setAddFileModalDisplayed] = useState(false);
   const [addFolderModalDisplayed, setAddFolderModalDisplayed] = useState(false);
 
-  const [fileName, setFileName] = useState("");
-  const [url, setUrl] = useState("");
+  const [choosenFileName, setChoosenFileName] = useState("No file choosen");
   const [folderName, setFolderName] = useState("");
 
   const addFileRef = useRef<HTMLDivElement>(null);
   const addFolderRef = useRef<HTMLDivElement>(null);
 
   const folderNameInputRef = useRef<HTMLInputElement>(null);
-  const fileNameInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const folderNavigationPane = useRef<HTMLDivElement>(null);
 
@@ -117,6 +121,13 @@ function CurrentFolderContents({
   const [editModalDisplayed, setEditModalDisplayed] = useState(false);
   const [itemToBeEdited, setItemToBeEdited] = useState<File | Folder>();
   const [editItemName, setEditItemName] = useState("");
+
+  const [addFileError, setAddFileError] = useState("");
+  const [file, setFile] = useState<globalThis.File | null>(null);
+
+  const [editError, setEditError] = useState("");
+
+  // TO-DO from frontend prevent entering invalid names and data
 
   async function handleEdit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -146,10 +157,22 @@ function CurrentFolderContents({
 
       switch (response.status) {
         case 400:
+          setEditError("Invalid request");
+          console.error(await response.json());
+          break;
         case 403: {
+          setEditError("Unauthorized");
           console.error(await response.json());
           break;
         }
+        case 500:
+          setEditError("Internal Server Error");
+          break;
+        case 409:
+          setEditError(
+            `A ${Object.hasOwn(itemToBeEdited!, "url") ? "file" : "folder"} with that name already exists`,
+          );
+          break;
         case 200: {
           getData();
           setEditModalDisplayed(false);
@@ -164,32 +187,45 @@ function CurrentFolderContents({
 
   async function handleAddFile(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append("uploaded-file", file);
+    formData.append("name", choosenFileName);
+    formData.append("url", "foobar.com"); // TO-DO: fix this
+    formData.append("folderId", currentFolder!.id + "");
+
     try {
       const response = await fetch(backend + "upload", {
         mode: "cors",
         credentials: "include",
-        body: JSON.stringify({
-          name: fileName,
-          url: url,
-          folderId: currentFolder!.id,
-        }),
+        body: formData,
         method: "POST",
-        headers: {
-          "Content-type": "application/json",
-        },
       });
 
       switch (response.status) {
-        case 400:
-        case 403: {
-          console.error(await response.json());
+        case 413:
+          setAddFileError("File side exceeds 5 mb");
+          console.error(response.body);
+          break;
+        case 400: {
+          const err = await response.json();
+          setAddFileError(err.errors[0]);
+          console.error(err);
           break;
         }
+        case 500:
+          setAddFileError("Internal Server Error");
+          break;
+        case 403:
+          setAddFileError("Unauthorized");
+          console.error(response.body);
+          break;
         case 201: {
-          getData();
+          setFile(null);
+          setChoosenFileName("");
+          await getData();
           setAddFileModalDisplayed(false);
-          setFileName("");
-          setUrl("");
         }
       }
     } catch (e) {
@@ -397,9 +433,8 @@ function CurrentFolderContents({
               <CiFileOn className="text-xl" />
               <a
                 className="hover:cursor-pointer font-light hover:font-medium"
-                href={file.url}
-                target="_blank"
-                rel="noopener noreferer"
+                href={backend + "download/" + file.id}
+                download
               >
                 {file.name}
               </a>
@@ -435,14 +470,11 @@ function CurrentFolderContents({
           className="bg-blue-800 rounded-full flex gap-2 items-center justify-center p-3 hover:cursor-pointer text-zinc-950 hover:text-zinc-50"
           onClick={() => {
             setAddFileModalDisplayed(true);
-            setTimeout(() => {
-              fileNameInputRef.current!.focus();
-            }, 0);
           }}
         >
-          <AiOutlineFileAdd />
+          <MdOutlineUploadFile className="font-bold" />
           <div className="hidden text-base" ref={addFileRef}>
-            Add File
+            Upload File
           </div>
         </div>
         <div
@@ -456,7 +488,7 @@ function CurrentFolderContents({
         >
           <LuFolderPlus />
           <div className="hidden text-base" ref={addFolderRef}>
-            Add Folder
+            Create Folder
           </div>
         </div>
       </div>
@@ -499,32 +531,36 @@ function CurrentFolderContents({
           >
             X
           </button>
-          <div className="bg-zinc-900 border border-zinc-400 p-3">
-            <h3 className="text-xl mb-10 text-center">Add File</h3>
+          {addFileError && <div className="text-red-500">{addFileError}</div>}
+          <div className="bg-zinc-900 border border-zinc-400 p-3 max-w-lg">
+            <h3 className="text-xl mb-10 text-center">Upload File</h3>
             <form className="text-base" onSubmit={(e) => handleAddFile(e)}>
-              <div className="flex flex-col mb-5">
-                <label htmlFor="name">Name</label>
+              <div className="flex mb-5 gap-2">
+                <label
+                  htmlFor="file"
+                  className="flex items-center justify-center border p-1 cursor-pointer hover:bg-zinc-700 min-w-24"
+                >
+                  Choose File
+                </label>
                 <input
-                  className="border border-zinc-400 min-w-sm px-2 py-1 text-zinc-400"
+                  className="hidden"
+                  type="file"
+                  name="file"
+                  id="file"
+                  onChange={(e) => {
+                    setFile(e.target.files!.item(0));
+                    setChoosenFileName(e.target.files!.item(0)!.name);
+                  }}
+                />
+                <input
                   type="text"
                   name="name"
-                  id="name"
-                  value={fileName}
-                  onChange={(e) => setFileName(e.target.value)}
-                  ref={fileNameInputRef}
-                  required
-                />
-              </div>
-              <div className="flex flex-col mb-5">
-                <label htmlFor="url">Url</label>
-                <input
-                  className="border border-zinc-400 min-w-sm px-2 py-1 text-zinc-400"
-                  type="url"
-                  name="url"
-                  id="url"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  required
+                  className={
+                    "pl-1 overflow-hidden text-nowrap flex items-center flex-1 " +
+                    (choosenFileName === "No file choosen" ? "" : "border")
+                  }
+                  value={choosenFileName}
+                  onChange={(e) => setChoosenFileName(e.target.value)}
                 />
               </div>
               <div className="flex flex-col mb-5 items-center justify-center mt-10">
@@ -532,7 +568,7 @@ function CurrentFolderContents({
                   type="submit"
                   className="bg-blue-800 text-white cursor-pointer px-5 py-2 rounded-full text-lg hover:bg-blue-700"
                 >
-                  Add File
+                  Upload
                 </button>
               </div>
             </form>
@@ -585,6 +621,7 @@ function CurrentFolderContents({
           >
             X
           </button>
+          {editError && <div className="text-red-500">{editError}</div>}
           <div className="bg-zinc-900 border border-zinc-400 p-3">
             <h3 className="text-xl mb-10 text-center">
               Edit {Object.hasOwn(itemToBeEdited!, "url") ? "File" : "Folder"}
@@ -600,7 +637,7 @@ function CurrentFolderContents({
                   placeholder={itemToBeEdited?.name as string}
                   value={editItemName}
                   onChange={(e) => setEditItemName(e.target.value)}
-                  ref={fileNameInputRef}
+                  ref={fileInputRef}
                   required
                 />
               </div>
