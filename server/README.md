@@ -64,6 +64,15 @@
         200: file renamed
         409: if a file with that name already exists
 
+- GET /download/:id -> download a file
+    param: 
+        id: file Id to download
+    returns:
+        400: invalid Id
+        500: server error
+        403: unauthorized
+        200: the file gets downloaded
+
 - GET /folder/folderId -> Get the contents of a particular folder [need to see how to send a folder and its parents in a single response]
 
 

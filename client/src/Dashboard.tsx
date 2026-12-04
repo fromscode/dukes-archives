@@ -10,6 +10,12 @@ import { FaEdit } from "react-icons/fa";
 import Navbar from "./Navbar";
 import type { File, Folder } from "./types";
 
+/* 
+TO-DO
+  prevent duplicate folder name entries
+  prevent renaming folder to duplicate  names
+*/
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const backend = import.meta.env.VITE_backend_uri;
@@ -427,9 +433,8 @@ function CurrentFolderContents({
               <CiFileOn className="text-xl" />
               <a
                 className="hover:cursor-pointer font-light hover:font-medium"
-                href={file.url}
-                target="_blank"
-                rel="noopener noreferer"
+                href={backend + "download/" + file.id}
+                download
               >
                 {file.name}
               </a>
