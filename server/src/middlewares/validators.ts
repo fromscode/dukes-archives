@@ -59,7 +59,7 @@ const validateFileName = (name: string) =>
     .trim()
     .notEmpty()
     .withMessage("File name cannot be empty")
-    .matches(/^[a-zA-Z_]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*$/v)
+    .matches(/^[a-zA-Z_0-9]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*$/v)
     .withMessage("File name is invalid")
     .custom((input) => {
       const name = input as string;
