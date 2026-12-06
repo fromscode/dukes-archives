@@ -121,7 +121,8 @@ function CurrentFolderContents({
 
   const [editError, setEditError] = useState("");
 
-  // TO-DO from frontend prevent entering invalid names and data
+    const folderNameRegex = /^[a-zA-Z_0-9]+[a-zA-Z0-9 _\-]*$/v
+    const fileNameRegex = /^[a-zA-Z0-9_]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*$/v
 
   async function handleEdit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -151,7 +152,7 @@ function CurrentFolderContents({
 
       switch (response.status) {
         case 400:
-          setEditError("Invalid request");
+          setEditError("Invalid name");
           console.error(await response.json());
           break;
         case 403: {
@@ -555,6 +556,7 @@ function CurrentFolderContents({
                   }
                   value={choosenFileName}
                   onChange={(e) => setChoosenFileName(e.target.value)}
+                  pattern = {fileNameRegex.source}
                 />
               </div>
               <div className="flex flex-col mb-5 items-center justify-center mt-10">
@@ -590,6 +592,7 @@ function CurrentFolderContents({
                   id="name"
                   value={folderName}
                   onChange={(e) => setFolderName(e.target.value)}
+                  pattern={folderNameRegex.source}
                   ref={folderNameInputRef}
                   required
                 />
@@ -611,7 +614,7 @@ function CurrentFolderContents({
         <section className="h-screen w-screen absolute left-0 top-0 bg-zinc-800/80 flex flex-col items-center justify-center text-white font-light tracking-tight pb-40">
           <button
             className="absolute top-5 right-5 bg-zinc-900 rounded-full px-3 py-1 text-xl hover:opacity-80 cursor-pointer"
-            onClick={() => setEditModalDisplayed(false)}
+            onClick={() => {setEditModalDisplayed(false); setEditError("");}}
           >
             X
           </button>
@@ -632,6 +635,7 @@ function CurrentFolderContents({
                   value={editItemName}
                   onChange={(e) => setEditItemName(e.target.value)}
                   ref={fileInputRef}
+                  pattern={Object.hasOwn(itemToBeEdited!, "url") ? fileNameRegex.source : folderNameRegex.source}
                   required
                 />
               </div>
