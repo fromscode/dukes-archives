@@ -10,12 +10,6 @@ import { FaEdit } from "react-icons/fa";
 import Navbar from "./Navbar";
 import type { File, Folder } from "./types";
 
-/* 
-TO-DO
-  prevent duplicate folder name entries
-  prevent renaming folder to duplicate  names
-*/
-
 export default function Dashboard() {
   const navigate = useNavigate();
   const backend = import.meta.env.VITE_backend_uri;

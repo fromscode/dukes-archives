@@ -24,8 +24,8 @@
             folders:
             files,
         }
-- POST /create -> create folder
-- PUT /update -> update folder name
+- POST /create -> create folder, returns (400, 403, 201, 500)
+- PUT /update -> update folder name, returns (400, 403, 409, 200, 500)
 - DELETE /delete -> Delete folder (cascade delete all its contents as well)
 
 

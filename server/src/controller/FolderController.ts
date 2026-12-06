@@ -67,9 +67,22 @@ const create = [
 
       if (parent.userId !== req.user!.id) return res.sendStatus(403);
 
+      let folderNameToBeSaved = folderName;
+      let idx = 2;
+
+      while (
+        await prisma.folder.findFirst({
+          where: {
+            name: folderNameToBeSaved,
+          },
+        })
+      ) {
+        folderNameToBeSaved = folderName + "-" + idx++;
+      }
+
       await prisma.folder.create({
         data: {
-          name: folderName,
+          name: folderNameToBeSaved,
           parentId: parentId,
           userId: req.user!.id,
         },
@@ -204,6 +217,14 @@ const renameFolder = [
 
       if (currentFolder.userId !== req.user!.id) {
         res.sendStatus(403);
+      }
+
+      if (
+        await prisma.folder.findFirst({
+          where: { AND: [{ name }], NOT: { id } },
+        })
+      ) {
+        return res.sendStatus(409);
       }
 
       await prisma.folder.update({
