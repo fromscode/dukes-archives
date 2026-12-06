@@ -42,7 +42,7 @@ export default function Dashboard() {
   return (
     <>
       <Navbar />
-      <section className="flex flex-col mx-auto w-xl text-zinc-400 text-lg">
+      <section className="flex flex-col mx-auto text-zinc-400 text-lg items-center">
         <CurrentFolderContents
           currentFolderId={currentFolderId}
           setCurrentFolderId={setCurrentFolderId}
@@ -121,8 +121,8 @@ function CurrentFolderContents({
 
   const [editError, setEditError] = useState("");
 
-    const folderNameRegex = /^[a-zA-Z_0-9]+[a-zA-Z0-9 _\-]*$/v
-    const fileNameRegex = /^[a-zA-Z0-9_]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*$/v
+  const folderNameRegex = /^[a-zA-Z_0-9]+[a-zA-Z0-9 _-]*$/;
+  const fileNameRegex = /^[a-zA-Z0-9_]+[a-zA-Z0-9 _-]*(\.[a-zA-Z0-9]+)*$/;
 
   async function handleEdit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -351,7 +351,7 @@ function CurrentFolderContents({
   if (error) return <div className="flex justify-center">{error}</div>;
 
   return (
-    <div className="">
+    <div className="w-2xl">
       <div
         className="bg-zinc-900 w-full px-7 py-1 mb-5 text-base flex overflow-x-auto gap-1 scrollbar-thumb-zinc-700"
         ref={folderNavigationPane}
@@ -373,88 +373,102 @@ function CurrentFolderContents({
           <span>{currentFolder?.name}</span>
         </div>
       </div>
-      <div className="bg-zinc-900 w-full py-1 mb-5 flex items-center">
-        <div
-          className={
-            currentFolder?.parentId
-              ? "hover:bg-zinc-700 rounded-full p-1 cursor-pointer"
-              : "rounded-full text-zinc-900 p-1"
-          }
-          onClick={() => {
-            setCurrentFolderId(currentFolder!.parentId!);
-          }}
-        >
-          <IoMdArrowBack className="text-xl" />
-        </div>
-        <span>Name</span>
-      </div>
-      <div>
-        <div className="mb-10">
-          {folders.map((folder) => (
-            <div
-              className="flex items-center gap-2 mb-4 pb-1 border-b border-zinc-600 "
-              key={folder.id}
-            >
-              <CiFolderOn className="text-xl" />
+      <table className="w-full text-left border-collapse">
+        <thead>
+          <tr className=" text-zinc-400 text-base">
+            <th className="w-6 ">
               <div
-                className="hover:cursor-pointer font-light hover:font-medium"
-                onClick={() => setCurrentFolderId(folder.id)}
+                className={
+                  currentFolder?.parentId
+                    ? "hover:text-zinc-700 cursor-pointer "
+                    : "text-zinc-950"
+                }
+                onClick={() => {
+                  setCurrentFolderId(currentFolder!.parentId!);
+                }}
               >
-                {folder.name}
+                <IoMdArrowBack className="text-xl" />
               </div>
-              <FaEdit
-                className="ml-auto text-base cursor-pointer text-zinc-400 hover:text-zinc-300"
-                onClick={() => {
-                  setEditModalDisplayed(true);
-                  setItemToBeEdited(folder);
-                }}
-              />
-              <MdDeleteOutline
-                className="text-red-500 hover:text-red-700 cursor-pointer"
-                onClick={() => {
-                  setDeleteConfirmationModalDisplayed(true);
-                  setItemToBeDeleted(folder);
-                }}
-              />
-            </div>
+            </th>
+            <th className="font-medium ">Name</th>
+            <th className="font-medium  text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {folders.map((folder) => (
+            <tr key={folder.id} className=" hover:bg-zinc-800/40">
+              <td className="w-6">
+                <CiFolderOn />
+              </td>
+              <td className="">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="cursor-pointer font-light hover:font-medium border-r border-r-zinc-600 w-full"
+                    onClick={() => setCurrentFolderId(folder.id)}
+                  >
+                    {folder.name}
+                  </span>
+                </div>
+              </td>
+              <td className="">
+                <div className="flex items-center justify-end gap-2">
+                  <FaEdit
+                    className="text-base cursor-pointer text-zinc-400 hover:text-zinc-300"
+                    onClick={() => {
+                      setEditModalDisplayed(true);
+                      setItemToBeEdited(folder);
+                    }}
+                  />
+                  <MdDeleteOutline
+                    className="text-red-500 hover:text-red-700 cursor-pointer"
+                    onClick={() => {
+                      setDeleteConfirmationModalDisplayed(true);
+                      setItemToBeDeleted(folder);
+                    }}
+                  />
+                </div>
+              </td>
+            </tr>
           ))}
-        </div>
-        <div>
-          {files.map((file) => (
-            <div
-              className="flex items-center gap-2 mb-4 pb-1 border-b border-zinc-600 "
-              key={file.id}
-            >
-              <CiFileOn className="text-xl" />
-              <a
-                className="hover:cursor-pointer font-light hover:font-medium"
-                href={backend + "download/" + file.id}
-                download
-              >
-                {file.name}
-              </a>
-              <FaEdit
-                className="ml-auto text-base cursor-pointer text-zinc-400 hover:text-zinc-300"
-                onClick={() => {
-                  setEditModalDisplayed(true);
-                  setItemToBeEdited(file);
-                }}
-              />
-              <MdDeleteOutline
-                className="text-red-500 hover:text-red-700 cursor-pointer"
-                onClick={() => {
-                  setDeleteConfirmationModalDisplayed(true);
-                  setItemToBeDeleted(file);
-                }}
-              />
-            </div>
-          ))}
-        </div>
 
-        {!folders.length && !files.length && (
-          <div className="flex items-center justify-center">No Contents</div>
-        )}
-      </div>
+          {files.map((file) => (
+            <tr key={file.id} className=" hover:bg-zinc-800/40">
+              <td className="w-6">
+                <CiFileOn />
+              </td>
+              <td className="">
+                <div className="flex items-center gap-2">
+                  <a
+                    className="cursor-pointer font-light hover:font-medium w-full border-r border-r-zinc-600"
+                    href={backend + "download/" + file.id}
+                    download
+                  >
+                    {file.name}
+                  </a>
+                </div>
+              </td>
+              <td className="">
+                <div className="flex items-center justify-end gap-2">
+                  <FaEdit
+                    className="text-base cursor-pointer text-zinc-400 hover:text-zinc-300"
+                    onClick={() => {
+                      setEditModalDisplayed(true);
+                      setItemToBeEdited(file);
+                    }}
+                  />
+                  <MdDeleteOutline
+                    className="text-red-500 hover:text-red-700 cursor-pointer"
+                    onClick={() => {
+                      setDeleteConfirmationModalDisplayed(true);
+                      setItemToBeDeleted(file);
+                    }}
+                  />
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       <div
         className="fixed bottom-10 right-10 text-2xl flex flex-col gap-4"
@@ -556,7 +570,7 @@ function CurrentFolderContents({
                   }
                   value={choosenFileName}
                   onChange={(e) => setChoosenFileName(e.target.value)}
-                  pattern = {fileNameRegex.source}
+                  pattern={fileNameRegex.source}
                 />
               </div>
               <div className="flex flex-col mb-5 items-center justify-center mt-10">
@@ -614,7 +628,10 @@ function CurrentFolderContents({
         <section className="h-screen w-screen absolute left-0 top-0 bg-zinc-800/80 flex flex-col items-center justify-center text-white font-light tracking-tight pb-40">
           <button
             className="absolute top-5 right-5 bg-zinc-900 rounded-full px-3 py-1 text-xl hover:opacity-80 cursor-pointer"
-            onClick={() => {setEditModalDisplayed(false); setEditError("");}}
+            onClick={() => {
+              setEditModalDisplayed(false);
+              setEditError("");
+            }}
           >
             X
           </button>
@@ -635,7 +652,11 @@ function CurrentFolderContents({
                   value={editItemName}
                   onChange={(e) => setEditItemName(e.target.value)}
                   ref={fileInputRef}
-                  pattern={Object.hasOwn(itemToBeEdited!, "url") ? fileNameRegex.source : folderNameRegex.source}
+                  pattern={
+                    Object.hasOwn(itemToBeEdited!, "url")
+                      ? fileNameRegex.source
+                      : folderNameRegex.source
+                  }
                   required
                 />
               </div>
