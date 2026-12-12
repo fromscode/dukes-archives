@@ -82,7 +82,7 @@ export default function Register({ toggleDisplay }: RegisterProps) {
             Username
           </label>
           <input
-            className="border rounded-sm text-lg pr-5 pl-1 py-2 min-w-md"
+            className="border rounded-sm text-lg pr-5 pl-2 py-2 min-w-md"
             type="text"
             id="username"
             value={username}
@@ -94,7 +94,7 @@ export default function Register({ toggleDisplay }: RegisterProps) {
             Email
           </label>
           <input
-            className="border rounded-sm text-lg pr-5 pl-1 py-2 min-w-md"
+            className="border rounded-sm text-lg pr-5 pl-2 py-2 min-w-md"
             type="email"
             id="email"
             value={email}
@@ -108,14 +108,18 @@ export default function Register({ toggleDisplay }: RegisterProps) {
           <div className="flex relative">
             <input
               id="password"
-              className="border rounded-sm text-lg pr-5 pl-1 py-2 min-w-md"
+              className="border rounded-sm text-lg pr-5 pl-2 py-2 min-w-md"
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               minLength={6}
             />
             {password && (
-              <button type="button" onClick={() => setShowPassword((p) => !p)}>
+              <button
+                type="button"
+                onClick={() => setShowPassword((p) => !p)}
+                className="cursor-pointer"
+              >
                 {!showPassword ? (
                   <FiEye className="absolute right-2 text-xl top-3.5" />
                 ) : (
@@ -132,7 +136,7 @@ export default function Register({ toggleDisplay }: RegisterProps) {
           <div className="relative">
             <input
               id="confirmPassword"
-              className="border rounded-sm text-lg pr-5 pl-1 py-2 min-w-md"
+              className="border rounded-sm text-lg pr-5 pl-2 py-2 min-w-md"
               type={showConfirmPassword ? "text" : "password"}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -141,6 +145,7 @@ export default function Register({ toggleDisplay }: RegisterProps) {
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword((p) => !p)}
+                className="cursor-pointer"
               >
                 {!showConfirmPassword ? (
                   <FiEye className="absolute right-2 text-xl top-3.5" />

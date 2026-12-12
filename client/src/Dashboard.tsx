@@ -1,6 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { CiFileOn, CiFolderOn } from "react-icons/ci";
+import { FaFolder } from "react-icons/fa";
+import { FaFile } from "react-icons/fa";
+import {
+  BsFileEarmarkPdf,
+  BsFileEarmarkFont,
+  BsFileEarmarkImage,
+  BsFileEarmarkPlay,
+  BsFileEarmarkZip,
+  BsFileEarmarkExcel,
+  BsFileEarmarkWord,
+} from "react-icons/bs";
 import { LuFolderPlus } from "react-icons/lu";
 import { MdDeleteOutline, MdOutlineUploadFile } from "react-icons/md";
 import { AiOutlineLogout } from "react-icons/ai";
@@ -173,6 +183,7 @@ function CurrentFolderContents({
           setEditModalDisplayed(false);
           setItemToBeEdited(undefined);
           setEditItemName("");
+          setEditError("");
         }
       }
     } catch (e) {
@@ -205,7 +216,7 @@ function CurrentFolderContents({
           break;
         case 400: {
           const err = await response.json();
-          setAddFileError(err.errors[0]);
+          setAddFileError(err.errors);
           console.error(err);
           break;
         }
@@ -219,6 +230,7 @@ function CurrentFolderContents({
         case 201: {
           setFile(null);
           setChoosenFileName("");
+          setAddFileError("");
           await getData();
           setAddFileModalDisplayed(false);
         }
@@ -346,6 +358,58 @@ function CurrentFolderContents({
     getData();
   }, [getData]);
 
+  function formatDate(dateString: string) {
+    const date = new Date(dateString);
+    const timeString = date.toLocaleTimeString();
+    const timearr = timeString.split(" ");
+    const timeNum = timearr[0].split(":");
+
+    const mmddyy = date.toLocaleDateString().split("/");
+    const ddmmyy = [mmddyy[1], mmddyy[0], mmddyy[2]];
+
+    return `${ddmmyy.join("/")} ${timeNum.slice(0, 3).join(":")} ${timearr[1]}`;
+  }
+
+  function formatSize(size: number) {
+    if (size < 1024) return size.toFixed(2) + " bytes";
+    else {
+      size /= 1024;
+      if (size < 1024) return size.toFixed(2) + " KB";
+      else return (size / 1024).toFixed(2) + " MB";
+    }
+  }
+
+  function getFileIcon(fileType: string) {
+    switch (fileType) {
+      case "txt":
+        return <BsFileEarmarkFont />;
+      case "pdf":
+        return <BsFileEarmarkPdf className="text-red-600" />;
+      case "jpg":
+        return <BsFileEarmarkImage className="text-yellow-600" />;
+      case "jpeg":
+        return <BsFileEarmarkImage className="text-yellow-600" />;
+      case "png":
+        return <BsFileEarmarkImage className="text-yellow-600" />;
+      case "gif":
+        return <BsFileEarmarkPlay />;
+      case "doc":
+        return <BsFileEarmarkWord className="text-blue-600" />;
+      case "docx":
+        return <BsFileEarmarkWord className="text-blue-600" />;
+      case "xls":
+        return <BsFileEarmarkExcel className="text-green-600" />;
+      case "xlsx":
+        return <BsFileEarmarkExcel className="text-green-600" />;
+      case "zip":
+        return <BsFileEarmarkZip />;
+      case "7z":
+        return <BsFileEarmarkZip />;
+      default:
+        return <FaFile />;
+    }
+  }
+
   if (loading) return <div className="flex justify-center">Loading...</div>;
 
   if (error) return <div className="flex justify-center">{error}</div>;
@@ -373,10 +437,10 @@ function CurrentFolderContents({
           <span>{currentFolder?.name}</span>
         </div>
       </div>
-      <table className="w-full text-left border-collapse">
+      <table className="w-full text-left border-spacing-y-2 border-separate table-fixed">
         <thead>
           <tr className=" text-zinc-400 text-base">
-            <th className="w-6 ">
+            <th className="w-3">
               <div
                 className={
                   currentFolder?.parentId
@@ -390,27 +454,37 @@ function CurrentFolderContents({
                 <IoMdArrowBack className="text-xl" />
               </div>
             </th>
-            <th className="font-medium ">Name</th>
-            <th className="font-medium  text-right">Actions</th>
+            <th className="w-30 font-medium border-r-2 border-zinc-700">
+              Name
+            </th>
+            <th className="w-20 font-medium border-r-2 border-zinc-700 pl-2">
+              Date Modified
+            </th>
+            <th className="w-10 font-medium border-r-2 border-zinc-700 pl-2">
+              Size
+            </th>
+            <th className="w-7 font-medium text-right pl-2">Actions</th>
           </tr>
         </thead>
         <tbody>
           {folders.map((folder) => (
             <tr key={folder.id} className=" hover:bg-zinc-800/40">
               <td className="w-6">
-                <CiFolderOn />
+                <FaFolder className="text-blue-800" />
               </td>
               <td className="">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="cursor-pointer font-light hover:font-medium border-r border-r-zinc-600 w-full"
-                    onClick={() => setCurrentFolderId(folder.id)}
-                  >
-                    {folder.name}
-                  </span>
-                </div>
+                <span
+                  className="cursor-pointer font-light hover:font-medium w-full block truncate"
+                  onClick={() => setCurrentFolderId(folder.id)}
+                >
+                  {folder.name}
+                </span>
               </td>
-              <td className="">
+              <td className="font-light pl-2">
+                {formatDate(folder.last_modified)}
+              </td>
+              <td className=" pl-2"></td>
+              <td className=" pl-2">
                 <div className="flex items-center justify-end gap-2">
                   <FaEdit
                     className="text-base cursor-pointer text-zinc-400 hover:text-zinc-300"
@@ -433,21 +507,21 @@ function CurrentFolderContents({
 
           {files.map((file) => (
             <tr key={file.id} className=" hover:bg-zinc-800/40">
-              <td className="w-6">
-                <CiFileOn />
+              <td className="w-6">{getFileIcon(file.fileType)}</td>
+              <td className="overflow-hidden">
+                <a
+                  className="cursor-pointer font-light hover:font-medium w-full block truncate"
+                  href={backend + "download/" + file.id}
+                  download
+                >
+                  {file.name}
+                </a>
               </td>
-              <td className="">
-                <div className="flex items-center gap-2">
-                  <a
-                    className="cursor-pointer font-light hover:font-medium w-full border-r border-r-zinc-600"
-                    href={backend + "download/" + file.id}
-                    download
-                  >
-                    {file.name}
-                  </a>
-                </div>
+              <td className="font-light pl-2">{formatDate(file.uploadTime)}</td>
+              <td className="font-light text-right pl-2">
+                {formatSize(file.size)}
               </td>
-              <td className="">
+              <td className=" pl-2">
                 <div className="flex items-center justify-end gap-2">
                   <FaEdit
                     className="text-base cursor-pointer text-zinc-400 hover:text-zinc-300"
@@ -540,7 +614,9 @@ function CurrentFolderContents({
           >
             X
           </button>
-          {addFileError && <div className="text-red-500">{addFileError}</div>}
+          {addFileError && (
+            <div className="text-red-700 font-normal">{addFileError}</div>
+          )}
           <div className="bg-zinc-900 border border-zinc-400 p-3 max-w-lg">
             <h3 className="text-xl mb-10 text-center">Upload File</h3>
             <form className="text-base" onSubmit={(e) => handleAddFile(e)}>
@@ -635,7 +711,9 @@ function CurrentFolderContents({
           >
             X
           </button>
-          {editError && <div className="text-red-500">{editError}</div>}
+          {editError && (
+            <div className="text-red-700 font-normal">{editError}</div>
+          )}
           <div className="bg-zinc-900 border border-zinc-400 p-3">
             <h3 className="text-xl mb-10 text-center">
               Edit {Object.hasOwn(itemToBeEdited!, "url") ? "File" : "Folder"}

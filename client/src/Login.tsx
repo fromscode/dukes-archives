@@ -57,7 +57,9 @@ export default function Login({ toggleDisplay }: LoginProps) {
 
   return (
     <div className="w-screen flex flex-col justify-center items-center max-w-md">
-      <div className="mb-2 min-w-full flex justify-center">{error}</div>
+      <div className="mb-3 min-w-full flex justify-center text-red-700">
+        {error}
+      </div>
       <form
         className="flex flex-col items-stretch gap-5"
         onSubmit={handleSubmit}
@@ -87,7 +89,11 @@ export default function Login({ toggleDisplay }: LoginProps) {
               onChange={(e) => setPassword(e.target.value)}
             />
             {password && (
-              <button type="button" onClick={() => setShowPassword((p) => !p)}>
+              <button
+                type="button"
+                onClick={() => setShowPassword((p) => !p)}
+                className="cursor-pointer"
+              >
                 {!showPassword ? (
                   <FiEye className="absolute right-2 text-xl top-3.5" />
                 ) : (
