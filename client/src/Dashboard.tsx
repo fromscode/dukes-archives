@@ -585,9 +585,10 @@ function CurrentFolderContents({
           >
             X
           </button>
-          <div className="bg-zinc-900 border border-zinc-400 p-3">
-            <h3 className="text-xl mb-10 text-center">
-              Delete {itemToBeDeleted!.name}?
+          <div className="bg-zinc-900 border border-zinc-400 p-3 w-lg">
+            <h3 className="text-xl mb-10 text-center flex gap-1 items-center justify-center">
+              Delete
+              <div className="max-w-sm truncate">{itemToBeDeleted!.name}</div>?
             </h3>
             <div className="flex gap-2">
               <button
