@@ -292,7 +292,8 @@ const download = [
 ];
 
 /* 
-TO-DO: Fix the row level security thingy, currently I am using the secrety key to bypass it, but using the publishable key will triger the security policy, figure it out
+TO-DO:
+Make security robust
 
 Find a way to serve downloads without exposing the redirect url to the frontent (here we are redirecting the request, find a way to not do so)
 
