@@ -132,7 +132,8 @@ function CurrentFolderContents({
   const [editError, setEditError] = useState("");
 
   const folderNameRegex = /^[a-zA-Z_0-9]+[a-zA-Z0-9 _-]*$/;
-  const fileNameRegex = /^[a-zA-Z0-9_]+[a-zA-Z0-9 _-]*(\.[a-zA-Z0-9]+)*$/;
+  // eslint-disable-next-line no-useless-escape
+  const fileNameRegex = /^[a-zA-Z0-9_]+[a-zA-Z0-9 _\-]*(\.[a-zA-Z0-9]+)*$/;
 
   async function handleEdit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();

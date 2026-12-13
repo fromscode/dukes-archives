@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { HTTPError } from "../types.js";
 import multer from "multer";
+import { StorageError } from "@supabase/storage-js";
 
 export default function (
   err: HTTPError,
@@ -19,6 +20,9 @@ export default function (
     } else {
       return res.sendStatus(500);
     }
+  }
+  if (err instanceof StorageError) {
+    return res.sendStatus(500);
   }
   if (err.status && err.status == 400) {
     return res.status(400).json({

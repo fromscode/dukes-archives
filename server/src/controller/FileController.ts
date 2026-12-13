@@ -1,10 +1,11 @@
-import { NextFunction, Request, response, Response } from "express";
+import { NextFunction, Request, Response } from "express";
 import multer, { MulterError } from "multer";
 import { prisma } from "../config/db/prisma";
 import validators from "../middlewares/validators";
 import { matchedData, validationResult } from "express-validator";
 import BadRequest400 from "../errors/BadRequest400";
 import fs from "node:fs/promises";
+import supabase from "../config/supabase";
 
 const dest = import.meta.dirname.split("/").slice(0, -2).join("/") + "/files/";
 
@@ -119,7 +120,13 @@ const upload = [
         if (err.code !== "ENOENT") return next(err);
       }
 
-      await fs.writeFile(filePath, req.file!.buffer);
+      const { data, error } = await supabase.storage
+        .from("all")
+        .upload(fileName, req.file!.buffer);
+
+      if (error) {
+        return next(error);
+      }
 
       await prisma.file.create({
         data: {
@@ -163,9 +170,12 @@ const deleteFile = [
       if (file.userId != req.user!.id) return res.sendStatus(403);
 
       const fileName = file.userId + "-" + file.folderId + "-" + file.name;
-      const filePath = dest + fileName;
 
-      await fs.rm(filePath, { force: true });
+      const { data, error } = await supabase.storage
+        .from("all")
+        .remove([fileName]);
+
+      if (error) return next(error);
 
       await prisma.file.delete({
         where: { id },
@@ -234,7 +244,7 @@ const renameFile = [
         if (err.code !== "ENOENT") return next(err);
       }
 
-      await fs.rename(oldPath, newPath);
+      await supabase.storage.from("all").move(oldName, newName);
 
       await prisma.file.update({
         data: { name: sanitizedNameWithExt, fileType: ext },
@@ -271,14 +281,23 @@ const download = [
       if (file.userId != req.user!.id) return res.sendStatus(403);
 
       const fileName = file.userId + "-" + file.folderId + "-" + file.name;
-      const filePath = dest + fileName;
 
-      res.download(filePath, file.name);
+      const { data } = supabase.storage.from("all").getPublicUrl(fileName);
+
+      res.redirect(data.publicUrl + `?download=${file.name}`);
     } catch (err) {
       return next(err);
     }
   },
 ];
+
+/* 
+TO-DO: Fix the row level security thingy, currently I am using the secrety key to bypass it, but using the publishable key will triger the security policy, figure it out
+
+Find a way to serve downloads without exposing the redirect url to the frontent (here we are redirecting the request, find a way to not do so)
+
+Modify file schema to now that files are stored in supabase
+*/
 
 export default {
   upload,
