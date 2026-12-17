@@ -122,9 +122,34 @@ const upload = [
         return next(err);
       }
 
+      let contentEncoding: string;
+
+      /* 
+      to-do: fix this, the server shows a  Invalid Parameter contentEncoding error, figure it out
+      */
+
+      switch (ext) {
+        case "txt": contentEncoding = 'text/plain'; break;
+        case "pdf": contentEncoding = 'application/pdf'; break;
+        case "pdf": contentEncoding = 'application/pdf'; break;
+        case "jpg":
+        case "jpeg": contentEncoding = "image/jpeg"; break;
+        case "png": contentEncoding = "image/png"; break;
+        case "gif": contentEncoding = "image/gif"; break;
+        case "doc": contentEncoding = "application/msword"; break;
+        case ".docx": contentEncoding = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"; break;
+        case ".xls": contentEncoding = 'application/vnd.ms-excel'; break;
+        case '.xlsx': contentEncoding = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        case '.zip': contentEncoding = 'application/zip'; break;
+        case '.7z': contentEncoding = 'application/x-7z-compressed'; break;
+        default: contentEncoding = 'unknown'
+      }
+
       const { data, error } = await supabase.storage
         .from("all")
-        .upload(fileName, req.file!.buffer);
+        .upload(fileName, req.file!.buffer, {
+          contentEncoding
+        });
 
       if (error) {
         return next(error);
@@ -239,14 +264,26 @@ const renameFile = [
 
       // this try catch block is to prevent duplicate names
       if (await prisma.file.findFirst({
-          where: {
-            AND: [
-              { name: sanitizedNameWithExt }, { folderId: file.folderId }, { userId: req.user!.id }
-            ]
-          }
-        })) return res.sendStatus(409);
+        where: {
+          AND: [
+            { name: sanitizedNameWithExt }, { folderId: file.folderId }, { userId: req.user!.id }
+          ]
+        }
+      })) return res.sendStatus(409);
 
-      const {data, error} = await supabase.storage.from("all").move(oldName, newName);
+      // if exentension is changed, we have to delete the old file and insert a new one:
+
+      /* 
+      to - do complete this
+      if (ext !== file.fileType) {
+        const {data, error} = await supabase.storage.from("all").remove([oldName]);
+
+        if (error) return next(error);
+
+        const {d, e} = await supabase.storage.from("all").upload(newName, )
+      } */
+
+      const { data, error } = await supabase.storage.from("all").move(oldName, newName);
       if (error) {
         return next(error);
       }
@@ -299,6 +336,8 @@ const download = [
 /* 
 TO-DO:
 Make security robust
+
+set encoding types for each file
 
 Find a way to serve downloads without exposing the redirect url to the frontent (here we are redirecting the request, find a way to not do so)
 
