@@ -103,21 +103,23 @@ const upload = [
       let fileName = req.user!.id + "-" + folderId + "-" + sanitizedNameWithExt;
       let filePath = dest + fileName;
 
-      let fileNameExists = false;
-
       // this try catch block is to prevent duplicate names
 
       try {
         let idx = 2;
-        while (true) {
-          await fs.access(filePath);
-          fileNameExists = true;
+        while (await prisma.file.findFirst({
+          where: {
+            AND: [
+              { name: sanitizedNameWithExt }, { folderId }, { userId: req.user!.id }
+            ]
+          }
+        })) {
           sanitizedNameWithExt = sanitizedName + "-" + idx++ + "." + ext;
           fileName = req.user!.id + "-" + folderId + "-" + sanitizedNameWithExt;
           filePath = dest + fileName;
         }
       } catch (err: any) {
-        if (err.code !== "ENOENT") return next(err);
+        return next(err);
       }
 
       const { data, error } = await supabase.storage
@@ -236,15 +238,18 @@ const renameFile = [
       let newPath = dest + newName;
 
       // this try catch block is to prevent duplicate names
-      try {
-        await fs.access(newPath);
+      if (await prisma.file.findFirst({
+          where: {
+            AND: [
+              { name: sanitizedNameWithExt }, { folderId: file.folderId }, { userId: req.user!.id }
+            ]
+          }
+        })) return res.sendStatus(409);
 
-        return res.sendStatus(409);
-      } catch (err: any) {
-        if (err.code !== "ENOENT") return next(err);
+      const {data, error} = await supabase.storage.from("all").move(oldName, newName);
+      if (error) {
+        return next(error);
       }
-
-      await supabase.storage.from("all").move(oldName, newName);
 
       await prisma.file.update({
         data: { name: sanitizedNameWithExt, fileType: ext },
